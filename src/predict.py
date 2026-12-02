@@ -1,3 +1,4 @@
+import gc
 import re
 import urllib.request
 from pathlib import Path
@@ -33,14 +34,20 @@ class FakeNewsPredictor:
             if not QUANTIZED_FILE.exists():
                 MODEL_DIR.mkdir(parents=True, exist_ok=True)
                 urllib.request.urlretrieve(RELEASE_URL, QUANTIZED_FILE)
+
             config = AutoConfig.from_pretrained(str(model_path))
-            base_model = AutoModelForSequenceClassification.from_config(config)
+            # Build empty architecture on 'meta' device (0 MB RAM) before loading weights
+            with torch.device("meta"):
+                base_model = AutoModelForSequenceClassification.from_config(config)
             self.model = torch.quantization.quantize_dynamic(
                 base_model, {torch.nn.Linear}, dtype=torch.qint8
             )
-            self.model.load_state_dict(
-                torch.load(QUANTIZED_FILE, map_location="cpu", weights_only=True)
+            state_dict = torch.load(
+                QUANTIZED_FILE, map_location="cpu", weights_only=True, mmap=True
             )
+            self.model.load_state_dict(state_dict, assign=True)
+            del state_dict
+            gc.collect()
 
         self.model.to(self.device)
         self.model.eval()
