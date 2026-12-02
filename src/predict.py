@@ -36,12 +36,15 @@ class FakeNewsPredictor:
                 urllib.request.urlretrieve(RELEASE_URL, QUANTIZED_FILE)
 
             config = AutoConfig.from_pretrained(str(model_path))
-            # Build empty architecture on 'meta' device (0 MB RAM) before loading weights
-            with torch.device("meta"):
-                base_model = AutoModelForSequenceClassification.from_config(config)
+            config.torch_dtype = torch.float16
+            # Initialize on CPU in float16 (~550 MB instead of 1.1 GB) so quantize_dynamic works
+            base_model = AutoModelForSequenceClassification.from_config(config).half()
             self.model = torch.quantization.quantize_dynamic(
                 base_model, {torch.nn.Linear}, dtype=torch.qint8
             )
+            del base_model
+            gc.collect()
+
             state_dict = torch.load(
                 QUANTIZED_FILE, map_location="cpu", weights_only=True, mmap=True
             )
