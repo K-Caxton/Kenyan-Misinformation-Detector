@@ -1,13 +1,23 @@
 import re
+import urllib.request
 from pathlib import Path
 import torch
 from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-LOCAL_MODEL_DIR = BASE_DIR / "model" / "afro_xlmr_fakenews"
-HF_REPO_ID = "YOUR_HF_USERNAME/ukwelicheck-afroxlmr"  # <-- Replace YOUR_HF_USERNAME
+MODEL_DIR = BASE_DIR / "model" / "afro_xlmr_fakenews"
+WEIGHTS_FILE = MODEL_DIR / "model.safetensors"
+RELEASE_URL = (
+    "https://github.com/K-Caxton/kenyan-misinformation-detector/"
+    "releases/download/v1.0/model.safetensors"
+)
 
-MODEL_SOURCE = str(LOCAL_MODEL_DIR) if LOCAL_MODEL_DIR.exists() else HF_REPO_ID
+
+def ensure_weights() -> Path:
+    if not WEIGHTS_FILE.exists():
+        MODEL_DIR.mkdir(parents=True, exist_ok=True)
+        urllib.request.urlretrieve(RELEASE_URL, WEIGHTS_FILE)
+    return MODEL_DIR
 
 
 def clean_input(text: str) -> str:
@@ -18,7 +28,8 @@ def clean_input(text: str) -> str:
 
 
 class FakeNewsPredictor:
-    def __init__(self, model_path: str = MODEL_SOURCE):
+    def __init__(self, model_path: Path = MODEL_DIR):
+        ensure_weights()
         self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         self.tokenizer = AutoTokenizer.from_pretrained(str(model_path))
         self.model = AutoModelForSequenceClassification.from_pretrained(str(model_path))
