@@ -2,22 +2,15 @@ import re
 import urllib.request
 from pathlib import Path
 import torch
-from transformers import AutoModelForSequenceClassification, AutoTokenizer
+from transformers import AutoConfig, AutoModelForSequenceClassification, AutoTokenizer
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 MODEL_DIR = BASE_DIR / "model" / "afro_xlmr_fakenews"
-WEIGHTS_FILE = MODEL_DIR / "model.safetensors"
+QUANTIZED_FILE = MODEL_DIR / "quantized_model.pt"
 RELEASE_URL = (
-    "https://github.com/K-Caxton/kenyan-misinformation-detector/"
-    "releases/download/v1.0/model.safetensors"
+    "https://github.com/K-Caxton/Kenyan-Misinformation-Detector/"
+    "releases/download/v1.0/quantized_model.pt"
 )
-
-
-def ensure_weights() -> Path:
-    if not WEIGHTS_FILE.exists():
-        MODEL_DIR.mkdir(parents=True, exist_ok=True)
-        urllib.request.urlretrieve(RELEASE_URL, WEIGHTS_FILE)
-    return MODEL_DIR
 
 
 def clean_input(text: str) -> str:
@@ -29,10 +22,26 @@ def clean_input(text: str) -> str:
 
 class FakeNewsPredictor:
     def __init__(self, model_path: Path = MODEL_DIR):
-        ensure_weights()
-        self.device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        self.device = torch.device("cpu")
         self.tokenizer = AutoTokenizer.from_pretrained(str(model_path))
-        self.model = AutoModelForSequenceClassification.from_pretrained(str(model_path))
+
+        if (model_path / "model.safetensors").exists():
+            self.model = AutoModelForSequenceClassification.from_pretrained(
+                str(model_path)
+            )
+        else:
+            if not QUANTIZED_FILE.exists():
+                MODEL_DIR.mkdir(parents=True, exist_ok=True)
+                urllib.request.urlretrieve(RELEASE_URL, QUANTIZED_FILE)
+            config = AutoConfig.from_pretrained(str(model_path))
+            base_model = AutoModelForSequenceClassification.from_config(config)
+            self.model = torch.quantization.quantize_dynamic(
+                base_model, {torch.nn.Linear}, dtype=torch.qint8
+            )
+            self.model.load_state_dict(
+                torch.load(QUANTIZED_FILE, map_location="cpu", weights_only=True)
+            )
+
         self.model.to(self.device)
         self.model.eval()
         self.id2label = self.model.config.id2label
