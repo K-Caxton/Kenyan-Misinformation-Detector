@@ -3,3 +3,11 @@ model/*.bin
 __pycache__/
 model/**/*.safetensors
 model/**/*.bin
+
+model/*.safetensors
+model/*.bin
+__pycache__/
+model/**/*.safetensors
+model/**/*.bin
+*.pt
+*.safetensors
