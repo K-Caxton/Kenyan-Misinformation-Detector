@@ -1,7 +1,7 @@
 # 🇰🇪 Kenyan Political Misinformation Detector
 
 An AI-powered NLP system fine-tuned on **`Davlan/afro-xlmr-base`** to detect political misinformation in Kenyan social media posts written in **Kiswahili, Sheng, and English**.
-streamlit app url: "https://k-caxton-kenyan-misinformation-detector-appapp-wspipe.streamlit.app/"
+Streamlit app url: https://k-caxton-kenyan-misinformation-detector-appapp-wspipe.streamlit.app/
 
 ## Problem & Motivation
 Political misinformation spreads rapidly across Kenyan platforms like X (Twitter) and WhatsApp during major political events. Most existing fact-checking models only understand standard English and struggle with Kenyan code-switching, Sheng slang, and Kiswahili morphology. This system classifies posts into three categories:
